@@ -41,7 +41,7 @@ A migration inicial está em drizzle/migrations/0001_postgresql_puro.sql.
 
 ## Pesquisa de músicas no YouTube
 
-A tela dos convidados oferece uma aba **YouTube** para pesquisar músicas e adicionar vídeos à fila. A pesquisa e a validação de incorporação dos vídeos usam a YouTube Data API v3 exclusivamente no servidor; a chave não deve ser enviada ao navegador nem versionada no repositório. Antes de entrar na fila, o sistema verifica `status.embeddable` pela API e faz um teste silencioso de reprodução no player.
+A tela dos convidados oferece uma aba **YouTube** para pesquisar músicas e adicionar vídeos à fila. A pesquisa e a validação de incorporação dos vídeos usam a YouTube Data API v3 exclusivamente no servidor; a chave não deve ser enviada ao navegador nem versionada no repositório. Antes de entrar na fila, o sistema verifica `status.embeddable` pela API e faz um teste silencioso de reprodução no player. Vídeos confirmados como indisponíveis são marcados como indisponíveis e deixam de aparecer na biblioteca, sem apagar referências históricas da fila.
 
 Configure a variável de ambiente abaixo no EasyPanel, no serviço da aplicação:
 
