@@ -58,7 +58,7 @@ export async function assertYoutubeVideoEmbeddable(youtubeId: string): Promise<v
 
 export const validateYoutubeVideo = createServerFn({ method: "POST" })
   .inputValidator((data: { youtubeId: string }) => {
-    if (!/^[\\w-]{11}$/.test(data.youtubeId)) throw new Error("ID de vídeo inválido");
+    if (!/^[\w-]{11}$/.test(data.youtubeId)) throw new Error("ID de vídeo inválido");
     return data;
   })
   .handler(async ({ data }): Promise<{ valid: true }> => {
@@ -68,7 +68,7 @@ export const validateYoutubeVideo = createServerFn({ method: "POST" })
 
 export const lookupYoutubeVideo = createServerFn({ method: "POST" })
   .inputValidator((data: { youtubeId: string }) => {
-    if (!/^[\\w-]{11}$/.test(data.youtubeId)) throw new Error("ID de vídeo inválido");
+    if (!/^[\w-]{11}$/.test(data.youtubeId)) throw new Error("ID de vídeo inválido");
     return data;
   })
   .handler(async ({ data }): Promise<VideoInfo> => {
