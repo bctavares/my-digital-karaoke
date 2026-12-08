@@ -60,3 +60,15 @@ export const performanceRatings = pgTable(
     ),
   }),
 );
+
+
+export const songReactions = pgTable(
+  "song_reactions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    queueItemId: uuid("queue_item_id").notNull().references(() => queueItems.id, { onDelete: "cascade" }),
+    reactorToken: text("reactor_token").notNull(),
+    emoji: text("emoji").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+);

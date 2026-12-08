@@ -4,7 +4,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import QRCode from "qrcode";
-import { Pause, Play, SkipForward, Star, Trash2 } from "lucide-react";
+import { Maximize, Minimize, Pause, Play, SkipForward, Star, Trash2 } from "lucide-react";
+import { SongReactionOverlay } from "@/components/SongReactions";
 import { Button } from "@/components/ui/button";
 import { YouTubePlayer } from "@/components/YouTubePlayer";
 import { getHostToken } from "@/lib/karaoke";
@@ -49,6 +50,8 @@ function HostScreen() {
   const [countdown, setCountdown] = useState(0);
   const [transitionSeconds, setTransitionSeconds] = useState(5);
   const countdownHandledRef = useRef<string | null>(null);
+  const stageRef = useRef<HTMLElement>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   const hostToken = room ? (getHostToken(room.code) ?? "") : "";
 
@@ -70,6 +73,12 @@ function HostScreen() {
       color: { dark: "#0d1224", light: "#ffffff" },
     }).then(setQr);
   }, [room, checkHost]);
+
+  useEffect(() => {
+    const syncFullscreen = () => setIsFullscreen(document.fullscreenElement === stageRef.current);
+    document.addEventListener("fullscreenchange", syncFullscreen);
+    return () => document.removeEventListener("fullscreenchange", syncFullscreen);
+  }, []);
 
   const current = queue.find((item) => item.status === "playing") ?? null;
   const pending = queue.filter((item) => item.status === "pending");
@@ -131,6 +140,20 @@ function HostScreen() {
     return () => window.clearInterval(timer);
   }, [room?.countdown_until, isHost, advance]);
 
+  async function toggleStageFullscreen() {
+    const stage = stageRef.current;
+    if (!stage) return;
+    try {
+      if (document.fullscreenElement === stage) {
+        await document.exitFullscreen();
+      } else {
+        await stage.requestFullscreen();
+      }
+    } catch {
+      toast.error("Não foi possível ativar a tela cheia neste navegador");
+    }
+  }
+
   async function togglePlay() {
     if (!room || !isHost) return;
     try {
@@ -168,7 +191,7 @@ function HostScreen() {
 
   return (
     <main className="mx-auto grid w-full max-w-7xl gap-6 px-5 py-8 lg:grid-cols-[1.7fr_1fr]">
-      <section className="flex flex-col gap-4">
+      <section ref={stageRef} className="host-stage flex flex-col gap-4">
         <div>
           <h1 className="text-4xl leading-none">{room.name}</h1>
           <p className="text-sm text-muted-foreground">
@@ -178,11 +201,14 @@ function HostScreen() {
           </p>
         </div>
 
-        <YouTubePlayer
-          videoId={current?.song?.youtube_id ?? null}
-          playing={room.is_playing}
-          onEnded={advance}
-        />
+        <div className="stage-player relative">
+          <YouTubePlayer
+            videoId={current?.song?.youtube_id ?? null}
+            playing={room.is_playing}
+            onEnded={advance}
+          />
+          <SongReactionOverlay code={code} itemId={current?.id ?? null} />
+        </div>
 
         {countdown > 0 && (
           <div className="panel flex flex-col items-center justify-center gap-2 p-6 text-center">
@@ -223,6 +249,10 @@ function HostScreen() {
           <Button variant="secondary" className="h-12 px-6 font-bold" onClick={advance} disabled={!isHost}>
             <SkipForward className="mr-2 size-5" />
             Próxima
+          </Button>
+          <Button variant="secondary" className="h-12 px-4 font-bold" onClick={() => void toggleStageFullscreen()}>
+            {isFullscreen ? <Minimize className="mr-2 size-5" /> : <Maximize className="mr-2 size-5" />}
+            {isFullscreen ? "Sair da tela cheia" : "Modo palco"}
           </Button>
           <div className="min-w-0 flex-1 text-right text-sm text-muted-foreground">
             {current?.song?.title ?? "—"}

@@ -1,7 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
-import { and, asc, desc, eq, ilike, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, ilike, inArray, lt, sql } from "drizzle-orm";
 import { z } from "zod";
-import { performanceRatings, queueItems, rooms, songs } from "@/db/schema";
+import { performanceRatings, queueItems, rooms, songReactions, songs } from "@/db/schema";
+
+export type SongReaction = {
+  id: string;
+  emoji: string;
+  created_at: string;
+};
 
 export type PerformanceRating = {
   id: string;
@@ -223,6 +229,92 @@ export const ratePerformance = createServerFn({ method: "POST" })
         target: [performanceRatings.queueItemId, performanceRatings.raterToken],
         set: { score: data.score },
       });
+  });
+
+const reactionEmojiSchema = z.enum(["❤️", "🔥", "😂", "👏", "😍", "🎤", "🙌", "⭐"]);
+
+export const getSongReactions = createServerFn({ method: "GET" })
+  .inputValidator((data: unknown) =>
+    z.object({ code: codeSchema, itemId: z.string().uuid() }).parse(data),
+  )
+  .handler(async ({ data }): Promise<SongReaction[]> => {
+    const room = await getRoomByCode(data.code);
+    if (!room) return [];
+    const db = await getDb();
+    const [item] = await db
+      .select({ id: queueItems.id })
+      .from(queueItems)
+      .where(and(
+        eq(queueItems.id, data.itemId),
+        eq(queueItems.roomId, room.id),
+        eq(queueItems.status, "playing"),
+      ))
+      .limit(1);
+    if (!item) return [];
+
+    const cutoff = new Date(Date.now() - 12_000);
+    const reactions = await db
+      .select()
+      .from(songReactions)
+      .where(and(eq(songReactions.queueItemId, data.itemId), gt(songReactions.createdAt, cutoff)))
+      .orderBy(asc(songReactions.createdAt))
+      .limit(30);
+    return reactions.map((reaction) => ({
+      id: reaction.id,
+      emoji: reaction.emoji,
+      created_at: reaction.createdAt.toISOString(),
+    }));
+  });
+
+export const sendSongReaction = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({
+      code: codeSchema,
+      itemId: z.string().uuid(),
+      reactorToken: tokenSchema,
+      emoji: reactionEmojiSchema,
+    }).parse(data),
+  )
+  .handler(async ({ data }): Promise<void> => {
+    const room = await getRoomByCode(data.code);
+    if (!room) throw new Error("Sala não encontrada");
+    const db = await getDb();
+
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${data.itemId + data.reactorToken}))`);
+      const [item] = await tx
+        .select({ id: queueItems.id })
+        .from(queueItems)
+        .where(and(
+          eq(queueItems.id, data.itemId),
+          eq(queueItems.roomId, room.id),
+          eq(queueItems.status, "playing"),
+        ))
+        .limit(1);
+      if (!item) throw new Error("Esta música não está tocando agora");
+
+      const cooldown = new Date(Date.now() - 900);
+      const [recent] = await tx
+        .select({ id: songReactions.id })
+        .from(songReactions)
+        .where(and(
+          eq(songReactions.queueItemId, data.itemId),
+          eq(songReactions.reactorToken, data.reactorToken),
+          gt(songReactions.createdAt, cooldown),
+        ))
+        .limit(1);
+      if (recent) throw new Error("Aguarde um instante antes de reagir novamente");
+
+      await tx.insert(songReactions).values({
+        queueItemId: data.itemId,
+        reactorToken: data.reactorToken,
+        emoji: data.emoji,
+      });
+      await tx.delete(songReactions).where(and(
+        eq(songReactions.queueItemId, data.itemId),
+        lt(songReactions.createdAt, new Date(Date.now() - 60_000)),
+      ));
+    });
   });
 
 export const searchLibrary = createServerFn({ method: "GET" })

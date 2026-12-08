@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Music, Plus, Search, Star, Trash2 } from "lucide-react";
+import { SongReactionPicker } from "@/components/SongReactions";
 import { Button } from "@/components/ui/button";
 import { YouTubeEmbedChecker } from "@/components/YouTubeEmbedChecker";
 import { Input } from "@/components/ui/input";
@@ -306,6 +307,16 @@ function GuestScreen() {
               ({ratings.length})
             </span>
           </div>
+        </section>
+      )}
+
+      {current && token && (
+        <section className="panel flex flex-col gap-3 p-4">
+          <div>
+            <h2 className="text-xl font-semibold">Como está a música?</h2>
+            <p className="text-xs text-muted-foreground">Envie uma reação para aparecer na tela do palco.</p>
+          </div>
+          <SongReactionPicker code={code} itemId={current.id} token={token} />
         </section>
       )}
 
