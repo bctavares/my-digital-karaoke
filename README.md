@@ -55,4 +55,4 @@ Para obter a chave:
 
 A pesquisa usa vídeos marcados como incorporáveis, região Brasil e relevância em português. Os resultados ficam em cache por 10 minutos na memória de cada instância. A cota padrão documentada pelo Google inclui 100 chamadas diárias para `search.list`; acompanhe o consumo no Google Cloud Console. Consulte a [documentação oficial de cotas](https://developers.google.com/youtube/v3/determine_quota_cost) e a [referência de pesquisa](https://developers.google.com/youtube/v3/docs/search/list).
 
-Sem a variável `YOUTUBE_API_KEY`, a busca apresenta uma mensagem de configuração e as demais formas de adicionar músicas continuam disponíveis.
+Sem a variável `YOUTUBE_API_KEY`, a pesquisa e a validação ficam indisponíveis. Por segurança, o sistema não permite adicionar vídeos à fila até que a chave esteja configurada no EasyPanel.
