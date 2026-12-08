@@ -196,6 +196,7 @@ function GuestScreen() {
     try {
       const info = await lookup({ data: { youtubeId } });
       await validateYoutubeVideoFn({ data: { youtubeId } });
+      setBusy(false);
       setCheckingSong({
         id: "",
         youtube_id: youtubeId,
