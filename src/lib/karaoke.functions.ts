@@ -329,8 +329,8 @@ export const searchLibrary = createServerFn({ method: "GET" })
   .handler(async ({ data }): Promise<Song[]> => {
     const db = await getDb();
     const result = await (data.search
-      ? db.select().from(songs).where(ilike(songs.title, `%${data.search}%`))
-      : db.select().from(songs))
+      ? db.select().from(songs).where(and(eq(songs.isAvailable, true), ilike(songs.title, `%${data.search}%`)))
+      : db.select().from(songs).where(eq(songs.isAvailable, true)))
       .orderBy(desc(songs.playCount), desc(songs.createdAt))
       .limit(40);
     return result.map(toSong);
