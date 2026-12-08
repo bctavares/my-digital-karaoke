@@ -47,7 +47,7 @@ export const searchYouTube = createServerFn({ method: "GET" })
     const params = new URLSearchParams({
       key: apiKey,
       part: "snippet",
-      q: query,
+      q: `${query} karaoke`,
       type: "video",
       videoEmbeddable: "true",
       regionCode: "BR",
