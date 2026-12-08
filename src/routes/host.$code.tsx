@@ -50,7 +50,7 @@ function HostScreen() {
   const [countdown, setCountdown] = useState(0);
   const [transitionSeconds, setTransitionSeconds] = useState(5);
   const countdownHandledRef = useRef<string | null>(null);
-  const stageRef = useRef<HTMLElement>(null);
+  const stageRef = useRef<HTMLElement | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   const hostToken = room ? (getHostToken(room.code) ?? "") : "";
