@@ -38,3 +38,21 @@ No EasyPanel, crie um serviço PostgreSQL e configure no serviço da aplicação
 O container executa as migrations antes de iniciar a aplicação. A porta interna da aplicação é 3000.
 
 A migration inicial está em drizzle/migrations/0001_postgresql_puro.sql.
+
+## Pesquisa de músicas no YouTube
+
+A tela dos convidados oferece uma aba **YouTube** para pesquisar músicas e adicionar vídeos à fila. A busca usa a YouTube Data API v3 exclusivamente no servidor; a chave não deve ser enviada ao navegador nem versionada no repositório.
+
+Configure a variável de ambiente abaixo no EasyPanel, no serviço da aplicação:
+
+    YOUTUBE_API_KEY=sua_chave_da_youtube_data_api
+
+Para obter a chave:
+1. Acesse o [Google Cloud Console](https://console.cloud.google.com/).
+2. Crie ou selecione um projeto e habilite **YouTube Data API v3**.
+3. Crie uma chave de API e restrinja-a à YouTube Data API v3. Se possível, aplique também as restrições de aplicação adequadas ao ambiente de hospedagem.
+4. Cadastre a chave como `YOUTUBE_API_KEY` nas variáveis do serviço da aplicação e faça um novo deploy.
+
+A pesquisa usa vídeos marcados como incorporáveis, região Brasil e relevância em português. Os resultados ficam em cache por 10 minutos na memória de cada instância. A cota padrão documentada pelo Google inclui 100 chamadas diárias para `search.list`; acompanhe o consumo no Google Cloud Console. Consulte a [documentação oficial de cotas](https://developers.google.com/youtube/v3/determine_quota_cost) e a [referência de pesquisa](https://developers.google.com/youtube/v3/docs/search/list).
+
+Sem a variável `YOUTUBE_API_KEY`, a busca apresenta uma mensagem de configuração e as demais formas de adicionar músicas continuam disponíveis.
