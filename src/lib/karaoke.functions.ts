@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { and, asc, desc, eq, gt, ilike, inArray, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { performanceRatings, queueItems, rooms, songReactions, songs } from "@/db/schema";
+import { assertYoutubeVideoEmbeddable } from "@/lib/youtube.functions";
 
 export type SongReaction = {
   id: string;
@@ -370,6 +371,9 @@ export const enqueueSong = createServerFn({ method: "POST" })
     const room = await getRoomByCode(data.code);
     if (!room) throw new Error("Sala não encontrada");
     const db = await getDb();
+    const [song] = await db.select({ youtubeId: songs.youtubeId }).from(songs).where(eq(songs.id, data.songId)).limit(1);
+    if (!song) throw new Error("Música não encontrada na biblioteca");
+    await assertYoutubeVideoEmbeddable(song.youtubeId);
 
     await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${room.id}::text))`);
