@@ -352,7 +352,15 @@ export const addSong = createServerFn({ method: "POST" })
       title: data.title,
       author: data.author,
       thumbnailUrl: data.thumbnail,
-    }).onConflictDoNothing({ target: songs.youtubeId });
+    }).onConflictDoUpdate({
+      target: songs.youtubeId,
+      set: {
+        title: data.title,
+        author: data.author,
+        thumbnailUrl: data.thumbnail,
+        isAvailable: true,
+      },
+    });
     const [song] = await db.select().from(songs).where(eq(songs.youtubeId, data.youtubeId)).limit(1);
     if (!song) throw new Error("Não consegui salvar a música");
     return toSong(song);
