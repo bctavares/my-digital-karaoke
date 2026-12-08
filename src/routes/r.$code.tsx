@@ -133,6 +133,7 @@ function GuestScreen() {
       await validateYoutubeVideoFn({ data: { youtubeId: song.youtube_id } });
       setCheckingSong(song);
     } catch (error) {
+      await queryClient.invalidateQueries({ queryKey: ["library"] });
       toast.error("Vídeo indisponível para o karaokê", {
         description: error instanceof Error ? error.message : "Escolha outro vídeo.",
       });
@@ -206,6 +207,7 @@ function GuestScreen() {
         play_count: 0,
       });
     } catch (error) {
+      await queryClient.invalidateQueries({ queryKey: ["library"] });
       toast.error("Não consegui consultar esse vídeo", {
         description: error instanceof Error ? error.message : undefined,
       });
