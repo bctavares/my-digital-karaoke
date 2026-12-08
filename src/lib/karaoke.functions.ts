@@ -241,6 +241,10 @@ export const getSongReactions = createServerFn({ method: "GET" })
     const room = await getRoomByCode(data.code);
     if (!room) return [];
     const db = await getDb();
+    await db.delete(songReactions).where(and(
+      eq(songReactions.queueItemId, data.itemId),
+      lt(songReactions.createdAt, new Date(Date.now() - 60_000)),
+    ));
     const [item] = await db
       .select({ id: queueItems.id })
       .from(queueItems)
