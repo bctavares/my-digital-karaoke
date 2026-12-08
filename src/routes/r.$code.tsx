@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getDeviceToken, getSavedName, saveName } from "@/lib/karaoke";
 import { parseYoutubeId, thumbnailFor } from "@/lib/youtube";
-import { lookupYoutubeVideo } from "@/lib/youtube.functions";
+import { lookupYoutubeVideo, validateYoutubeVideo } from "@/lib/youtube.functions";
 import { addSong, enqueueSong, ratePerformance, removeQueueItem } from "@/lib/karaoke.functions";
 import { searchYouTube, type YouTubeSearchResult } from "@/lib/youtube-search.functions";
 import { usePerformanceRatings, useLibrary, useQueue, useRoom, type Song } from "@/hooks/useKaraokeRoom";
@@ -42,6 +42,7 @@ function GuestScreen() {
   const { data: queue = [] } = useQueue(code, Boolean(room));
   const queryClient = useQueryClient();
   const lookup = useServerFn(lookupYoutubeVideo);
+  const validateYoutubeVideoFn = useServerFn(validateYoutubeVideo);
   const searchYouTubeFn = useServerFn(searchYouTube);
   const addSongFn = useServerFn(addSong);
   const enqueueFn = useServerFn(enqueueSong);
@@ -116,16 +117,28 @@ function GuestScreen() {
       });
       queryClient.invalidateQueries({ queryKey: ["queue", code] });
       toast.success("Sua música entrou na fila!", { description: song.title });
-    } catch {
-      toast.error("Não consegui adicionar à fila");
+    } catch (error) {
+      toast.error("Não consegui adicionar à fila", {
+        description: error instanceof Error ? error.message : "O vídeo não passou na validação do YouTube.",
+      });
     } finally {
       setBusy(false);
     }
   }
 
-  function checkSong(song: Song) {
+  async function checkSong(song: Song) {
     if (busy) return;
-    setCheckingSong(song);
+    setBusy(true);
+    try {
+      await validateYoutubeVideoFn({ data: { youtubeId: song.youtube_id } });
+      setCheckingSong(song);
+    } catch (error) {
+      toast.error("Vídeo indisponível para o karaokê", {
+        description: error instanceof Error ? error.message : "Escolha outro vídeo.",
+      });
+    } finally {
+      setBusy(false);
+    }
   }
 
   function handleEmbedError(code: number) {
@@ -182,7 +195,7 @@ function GuestScreen() {
     setBusy(true);
     try {
       const info = await lookup({ data: { youtubeId } });
-      setBusy(false);
+      await validateYoutubeVideoFn({ data: { youtubeId } });
       setCheckingSong({
         id: "",
         youtube_id: youtubeId,
