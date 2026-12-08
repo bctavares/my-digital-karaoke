@@ -337,8 +337,9 @@ function GuestScreen() {
       )}
 
       <Tabs defaultValue="library">
-        <TabsList className="grid w-full grid-cols-2">
+        <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="library">Biblioteca</TabsTrigger>
+          <TabsTrigger value="youtube">YouTube</TabsTrigger>
           <TabsTrigger value="link">Novo link</TabsTrigger>
         </TabsList>
 
