@@ -12,6 +12,7 @@ import { getDeviceToken, getSavedName, saveName } from "@/lib/karaoke";
 import { parseYoutubeId, thumbnailFor } from "@/lib/youtube";
 import { lookupYoutubeVideo } from "@/lib/youtube.functions";
 import { addSong, enqueueSong, ratePerformance, removeQueueItem } from "@/lib/karaoke.functions";
+import { searchYouTube, type YouTubeSearchResult } from "@/lib/youtube-search.functions";
 import { usePerformanceRatings, useLibrary, useQueue, useRoom, type Song } from "@/hooks/useKaraokeRoom";
 
 export const Route = createFileRoute("/r/$code")({
@@ -40,6 +41,7 @@ function GuestScreen() {
   const { data: queue = [] } = useQueue(code, Boolean(room));
   const queryClient = useQueryClient();
   const lookup = useServerFn(lookupYoutubeVideo);
+  const searchYouTubeFn = useServerFn(searchYouTube);
   const addSongFn = useServerFn(addSong);
   const enqueueFn = useServerFn(enqueueSong);
   const removeFn = useServerFn(removeQueueItem);
@@ -49,11 +51,47 @@ function GuestScreen() {
   const [nameConfirmed, setNameConfirmed] = useState(false);
   const [token, setToken] = useState("");
   const [search, setSearch] = useState("");
+  const [youtubeSearch, setYoutubeSearch] = useState("");
+  const [youtubeResults, setYoutubeResults] = useState<YouTubeSearchResult[]>([]);
+  const [youtubeLoading, setYoutubeLoading] = useState(false);
+  const [youtubeError, setYoutubeError] = useState("");
   const [link, setLink] = useState("");
   const [busy, setBusy] = useState(false);
   const [checkingSong, setCheckingSong] = useState<Song | null>(null);
 
   const { data: library = [] } = useLibrary(search);
+
+  useEffect(() => {
+    const query = youtubeSearch.trim();
+    if (query.length < 2) {
+      setYoutubeResults([]);
+      setYoutubeError("");
+      setYoutubeLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      setYoutubeLoading(true);
+      setYoutubeError("");
+      try {
+        const results = await searchYouTubeFn({ data: { query } });
+        if (!cancelled) setYoutubeResults(results);
+      } catch (error) {
+        if (!cancelled) {
+          setYoutubeResults([]);
+          setYoutubeError(error instanceof Error ? error.message : "Não foi possível pesquisar no YouTube.");
+        }
+      } finally {
+        if (!cancelled) setYoutubeLoading(false);
+      }
+    }, 450);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [youtubeSearch, searchYouTubeFn]);
 
   const pending = queue.filter((item) => item.status === "pending");
   const current = queue.find((item) => item.status === "playing");
@@ -332,6 +370,61 @@ function GuestScreen() {
                   <p className="truncate text-xs text-muted-foreground">{song.author}</p>
                 </div>
                 <Button size="icon" className="btn-neon" disabled={busy} onClick={() => checkSong(song)}>
+                  <Plus className="size-4" />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </TabsContent>
+
+        <TabsContent value="youtube" className="mt-4 flex flex-col gap-3">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={youtubeSearch}
+              onChange={(e) => setYoutubeSearch(e.target.value)}
+              placeholder="Pesquise por artista ou música"
+              className="pl-9"
+            />
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Resultados do YouTube que permitem reprodução incorporada. Escolha uma música para validar e adicionar à fila.
+          </p>
+          {youtubeLoading && <p className="text-sm text-muted-foreground">Pesquisando no YouTube...</p>}
+          {youtubeError && <p role="alert" className="text-sm text-destructive">{youtubeError}</p>}
+          {!youtubeLoading && youtubeSearch.trim().length < 2 && (
+            <p className="text-sm text-muted-foreground">Digite pelo menos 2 caracteres para pesquisar.</p>
+          )}
+          {!youtubeLoading && youtubeSearch.trim().length >= 2 && !youtubeError && youtubeResults.length === 0 && (
+            <p className="text-sm text-muted-foreground">Nenhum vídeo encontrado. Tente outro termo.</p>
+          )}
+          <ul className="flex flex-col gap-2">
+            {youtubeResults.map((result) => (
+              <li key={result.videoId} className="panel flex items-center gap-3 p-2 pr-3">
+                <img
+                  src={result.thumbnail}
+                  alt=""
+                  className="h-12 w-20 shrink-0 rounded-md object-cover"
+                  loading="lazy"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="line-clamp-2 text-sm font-semibold">{result.title}</p>
+                  <p className="truncate text-xs text-muted-foreground">{result.channelTitle}</p>
+                </div>
+                <Button
+                  size="icon"
+                  className="btn-neon shrink-0"
+                  disabled={busy}
+                  aria-label={`Adicionar ${result.title} à fila`}
+                  onClick={() => checkSong({
+                    id: "",
+                    youtube_id: result.videoId,
+                    title: result.title,
+                    author: result.channelTitle,
+                    thumbnail_url: result.thumbnail,
+                    play_count: 0,
+                  })}
+                >
                   <Plus className="size-4" />
                 </Button>
               </li>
