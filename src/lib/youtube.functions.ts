@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { eq } from "drizzle-orm";
 
 type VideoInfo = { title: string; author: string; thumbnail: string };
 type VideoValidation = { embeddable: boolean; privacyStatus: string };
@@ -10,11 +11,28 @@ type YouTubeVideoResponse = {
 const validationCache = new Map<string, { expiresAt: number; result: VideoValidation }>();
 const VALIDATION_CACHE_TTL_MS = 5 * 60 * 1000;
 
+export class YoutubeVideoUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "YoutubeVideoUnavailableError";
+  }
+}
+
+async function hideUnavailableSong(youtubeId: string): Promise<void> {
+  const [{ getDb }, { songs }] = await Promise.all([
+    import("@/db/client"),
+    import("@/db/schema"),
+  ]);
+  const db = getDb();
+  await db.update(songs).set({ isAvailable: false }).where(eq(songs.youtubeId, youtubeId));
+}
+
 export async function assertYoutubeVideoEmbeddable(youtubeId: string): Promise<void> {
   const cached = validationCache.get(youtubeId);
   if (cached && cached.expiresAt > Date.now()) {
     if (!cached.result.embeddable) {
-      throw new Error("Este vídeo não permite reprodução incorporada. Escolha outro vídeo para o karaokê.");
+      await hideUnavailableSong(youtubeId);
+      throw new YoutubeVideoUnavailableError("Este vídeo não permite reprodução incorporada. Ele foi removido da biblioteca.");
     }
     return;
   }
@@ -52,7 +70,8 @@ export async function assertYoutubeVideoEmbeddable(youtubeId: string): Promise<v
   validationCache.set(youtubeId, { expiresAt: Date.now() + VALIDATION_CACHE_TTL_MS, result });
 
   if (!result.embeddable) {
-    throw new Error("Este vídeo não permite reprodução incorporada ou está indisponível. Escolha outro vídeo para o karaokê.");
+    await hideUnavailableSong(youtubeId);
+    throw new YoutubeVideoUnavailableError("Este vídeo não permite reprodução incorporada ou está indisponível. Ele foi removido da biblioteca.");
   }
 }
 
