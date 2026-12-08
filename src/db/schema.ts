@@ -17,6 +17,7 @@ export const songs = pgTable("songs", {
   author: text("author"),
   thumbnailUrl: text("thumbnail_url"),
   playCount: integer("play_count").notNull().default(0),
+  isAvailable: boolean("is_available").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
